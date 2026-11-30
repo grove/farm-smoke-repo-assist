@@ -23,7 +23,7 @@ on:
         default: ""
 
 concurrency:
-  job-discriminator: ${{ github.event_name == 'schedule' && 'scheduled' || github.run_id }}
+  job-discriminator: ${{ github.run_id }}
 
 engine:
   id: copilot
@@ -231,7 +231,7 @@ steps:
   - name: Fetch repo data for task weighting
     env:
       GH_TOKEN: ${{ github.token }}
-      REPO_ASSIST_COMMAND: ${{ needs.activation.outputs.text || inputs.command }}
+      REPO_ASSIST_COMMAND: ${{ inputs.command }}
     run: |
       set -euo pipefail
       mkdir -p /tmp/gh-aw
@@ -341,9 +341,9 @@ steps:
 
 ## Command Mode
 
-Take heed of **instructions**: "${{ steps.sanitized.outputs.text || inputs.command }}"
+Take heed of **instructions**: "${{ inputs.command }}"
 
-If these are non-empty (not ""), then you have been triggered via `/repo-assist <instructions>` (or by the user setting `inputs.command` in a manual `workflow_dispatch`). Follow the user's instructions instead of the normal scheduled workflow. Focus exclusively on those instructions. Apply all the same guidelines (read AGENTS.md, run formatters/linters/tests, be polite, use AI disclosure). Skip the weighted task selection and Task 11 reporting, and instead directly do what the user requested. If no specific instructions were provided (empty or blank), proceed with the normal scheduled workflow below.
+If these are non-empty (not ""), then an authorized maintainer has set `inputs.command` in a manual `workflow_dispatch`. Follow the user's instructions instead of the normal scheduled workflow. Focus exclusively on those instructions. Apply all the same guidelines (read AGENTS.md, run formatters/linters/tests, be polite, use AI disclosure). Skip the weighted task selection and Task 11 reporting, and instead directly do what the user requested. If no specific instructions were provided (empty or blank), proceed with the normal scheduled workflow below.
 
 Then exit  -  do not run the normal workflow after completing the instructions.
 
