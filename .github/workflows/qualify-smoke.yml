@@ -2,9 +2,6 @@ name: Qualify smoke candidate (no AI)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [qualify/ephemeral-repo-assist]
-    paths: ['smoke/workflows/repo-assist.md', '.github/workflows/qualify-smoke.yml']
 
 permissions:
   contents: read

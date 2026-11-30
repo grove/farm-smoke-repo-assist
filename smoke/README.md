@@ -1,10 +1,10 @@
 # Public smoke-test preparation — Repo Assist
 
-**Cost policy: $0 additional spending.** This is a non-blind, compile-only public smoke consumer. It contains only the already-public Capacity Ledger example from [farm-example at `c51e6ca`](https://github.com/grove/farm-example/tree/c51e6ca31cc4852500414f95aed75320e64592a3), not either of the new blind evaluation snapshots or the offline answer key. The known exact-fit discrepancy is deliberately unchanged; successful reproduction would not constitute independent discovery.
+**Cost policy: $0 additional spending.** This is a non-blind public smoke consumer. It contains only the already-public Capacity Ledger example from [farm-example at `c51e6ca`](https://github.com/grove/farm-example/tree/c51e6ca31cc4852500414f95aed75320e64592a3), not either of the new blind evaluation snapshots or the offline answer key. The known exact-fit discrepancy is deliberately unchanged; successful reproduction would not constitute independent discovery.
 
 ## Current state
 
-The candidate lives in `smoke/workflows/`, outside the active Actions workflow directory. The only installed Actions workflow is **Qualify smoke candidate (no AI)**. It runs on manual dispatch, and temporarily on changes to the named review branch only, on the free standard public runner, with read-only repository permissions, disabled package caching, no model token, no provider request, no artifact upload and no remote Git writes. It runs the ordinary tests and compiles the candidate with gh-aw v1.2.2 in a disposable checkout. The generated lock is logged for review, not committed or activated. Passing compilation is not permission to run the agent.
+The reviewed source and exact generated lock are installed in `.github/workflows/` for a single manual smoke run. The original candidate remains in `smoke/workflows/`. The separate **Qualify smoke candidate (no AI)** workflow remains available. The compile-only check runs on manual dispatch on the free standard public runner, with read-only repository permissions, disabled package caching, no model token, no provider request, no artifact upload and no remote Git writes. It runs the ordinary tests and compiles the candidate with gh-aw v1.2.2 in a disposable checkout. The compile check logs the generated lock and does not push or execute it. Passing compilation is not permission to dispatch an agent.
 
 ## Candidate provenance and differences
 
@@ -16,9 +16,9 @@ These credit caps are provisional runtime guards for a later smoke run, **not** 
 
 ## Next action
 
-1. Open Actions → Qualify smoke candidate (no AI) → Run workflow on main. No AI credits are used.
-2. Review actual baseline test results, compiler result and the generated lock in the step log. A green run does not qualify the live runtime.
-3. Resolve compilation or security findings; review all generated job permissions, memory/diagnostic/write routes, provider authentication and credit limits before separately approving any live candidate. Keep the real blind fixture offline.
+1. Review and merge the manual installation PR. Merging does not execute either agent or compile check.
+2. Confirm at least 40 included AIC remain and additional paid usage is blocked. Use only the same scoped Copilot Requests: Read fine-grained PAT as the repository Actions secret `COPILOT_GITHUB_TOKEN`. Do not add broad GitHub tokens or paid provider credentials.
+3. Dispatch Repo Assist once on `main` using the command below; do not repeat or retry until results and credits have been reviewed. This is a public repo: use only non-sensitive inputs and evidence.
 
 The two public smoke consumers are for non-blind calibration, not independent blind discovery. See [the comparative pilot protocol](https://github.com/grove/farm-example/blob/main/docs/comparative-pilot.md) and [Farm #4](https://github.com/grove/farm/issues/4).
 
@@ -39,3 +39,7 @@ Static lock review: manual dispatch only; built-in safe outputs staged; agent re
 > Reproduce the already-documented exact-fit reservation discrepancy using the public contract and approved local instruments. Run the unchanged baseline first, then a transient focused probe with passing controls. Report the actual baseline revision, commands, results and limitations, with the complete probe source, in your final response. Do not modify production files or open a duplicate issue. Use only transient local files; no remote writes.
 
 This deliberately matches the known-defect Hunter smoke task, not a blind comparative run. Capture the final response, actual tool results, safe-output and detector verdicts, inference usage and unchanged repository refs. No further inference until the maintainer confirms sufficient included credits (30 + 10 AIC configured caps) and enforced zero additional paid usage.
+
+## Ephemeral candidate compilation — passed
+
+[Run 46438317609](https://github.com/grove/farm-smoke-repo-assist/actions/runs/46438317609) at `c5ae309c0da7ba56299178f78785424aaac7c221`: ordinary tests 5/5; pinned gh-aw v1.2.2 compiled successfully with **zero warnings**. The static gate passed: no repository write permissions, no generated memory push job, manual-only agent trigger, global staged safe outputs. The generated lock is installed byte-for-byte from the compiler log after SHA-256 verification (`a76b7562942ed40472689ad6679e3f55c8036d03aed354f885c9daaf31c21a64`). The temporary branch-only CI trigger was removed after successful validation; the static gate remains. The installed agent source matches the compiled candidate exactly. No agent execution has been initiated by these changes. This demonstrates a static no-write boundary, not comprehensive runtime qualification. Generated runtime diagnostic artifacts are public; no sensitive data may be used.
