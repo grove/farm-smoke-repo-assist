@@ -10,7 +10,7 @@ description: |
   - Updates its own PRs when CI fails or merge conflicts arise
   - Improves documentation, performs ad hoc QA, and maintains project basics
   - Takes the repository forward with proactive improvements
-  - Maintains a persistent memory of work done and what remains
+  - Maintains transient local notes during this isolated smoke run; nothing persists across runs
   Always polite, constructive, and mindful of the project's goals.
 
 on:
@@ -56,98 +56,8 @@ checkout:
 tools:
   github:
     toolsets: [repos, issues, pull_requests]
-  bash: ["ls", "cat", "head", "tail", "grep", "wc", "pwd", "git rev-parse", "git status", "git log", "git diff", "node --version", "npm test", "node --test farm-probe.test.js", "jq empty /tmp/gh-aw/repo-memory/default/notes.json"]
+  bash: ["ls", "cat", "head", "tail", "grep", "wc", "pwd", "git rev-parse", "git status", "git log", "git diff", "node --version", "npm test", "node --test farm-probe.test.js", "jq empty repo-assist-notes.json"]
   edit:
-  repo-memory:
-    branch-name: memory/repo-assist-memory
-    max-file-size: 65536
-    max-patch-size: 65536
-    max-file-count: 1
-    format-json: true
-    allowed-extensions: [".json"]
-    validation:
-      timeout-minutes: 1
-      script: |
-        const fs = require("node:fs");
-        const path = require("node:path");
-        const fail = message => { throw new Error(`notes.json: ${message}`); };
-        const notesPath = path.join(memoryRoot, "notes.json");
-        const memoryEntries = fs.readdirSync(memoryRoot, { withFileTypes: true })
-          .filter(entry => entry.name !== ".git");
-        if (memoryEntries.length !== 1 || !memoryEntries[0].isFile() || memoryEntries[0].name !== "notes.json") {
-          fail(`must be the only file in repo memory; found: ${memoryEntries.map(entry => entry.name).join(", ") || "(none)"}`);
-        }
-        if (!fs.existsSync(notesPath)) fail("missing (create an initial notes.json that matches schema version 1)");
-        const data = JSON.parse(fs.readFileSync(notesPath, "utf8"));
-        const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
-        const exactKeys = (value, keys) => isObject(value) && Object.keys(value).sort().join(",") === [...keys].sort().join(",");
-        const validDate = value => typeof value === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value);
-        const validText = (value, maximum) => typeof value === "string" && value.length > 0 && value.length <= maximum;
-        const unique = (entries, key, label) => {
-          const values = entries.map(key);
-          if (new Set(values).size !== values.length) fail(`${label} must be unique`);
-        };
-
-        if (!exactKeys(data, ["version", "cursors", "issues", "fixes", "checks", "completed_actions", "priorities"])) fail("must contain exactly version, cursors, issues, fixes, checks, completed_actions, and priorities");
-        if (data.version !== 1) fail("version must be 1");
-        if (!exactKeys(data.cursors, ["labelling_after", "investigation_after"])) fail("cursors must contain exactly labelling_after and investigation_after");
-        for (const [name, value] of Object.entries(data.cursors)) {
-          if (value !== null && (!Number.isInteger(value) || value < 1)) fail(`${name} must be null or a positive issue number`);
-        }
-
-        const issueStates = new Set(["commented", "awaiting_clarification", "resolution_recommended", "deferred", "awaiting_approval"]);
-        if (!Array.isArray(data.issues) || data.issues.length > 100) fail("issues must be an array of at most 100 entries");
-        for (const [index, entry] of data.issues.entries()) {
-          if (!exactKeys(entry, ["number", "state", "updated_at", "note"])) fail(`invalid issues entry at index ${index}`);
-          if (!Number.isInteger(entry.number) || entry.number < 1) fail(`invalid issue number at index ${index}`);
-          if (!issueStates.has(entry.state)) fail(`invalid issue state at index ${index}`);
-          if (!validDate(entry.updated_at)) fail(`invalid issue date at index ${index}`);
-          if (!validText(entry.note, 300)) fail(`invalid issue note at index ${index}`);
-        }
-        unique(data.issues, entry => entry.number, "issue numbers");
-
-        const fixStates = new Set(["open", "merged", "closed", "blocked"]);
-        if (!Array.isArray(data.fixes) || data.fixes.length > 50) fail("fixes must be an array of at most 50 entries");
-        for (const [index, entry] of data.fixes.entries()) {
-          if (!exactKeys(entry, ["issue", "pr", "branch", "status", "updated_at", "note"])) fail(`invalid fixes entry at index ${index}`);
-          if (!Number.isInteger(entry.issue) || entry.issue < 1) fail(`invalid fix issue at index ${index}`);
-          if (entry.pr !== null && (!Number.isInteger(entry.pr) || entry.pr < 1)) fail(`invalid fix PR at index ${index}`);
-          if (entry.branch !== null && !validText(entry.branch, 120)) fail(`invalid fix branch at index ${index}`);
-          if (!fixStates.has(entry.status)) fail(`invalid fix status at index ${index}`);
-          if (!validDate(entry.updated_at)) fail(`invalid fix date at index ${index}`);
-          if (!validText(entry.note, 300)) fail(`invalid fix note at index ${index}`);
-        }
-        unique(data.fixes, entry => entry.issue, "fix issue numbers");
-        unique(data.fixes.filter(entry => entry.pr !== null), entry => entry.pr, "fix PR numbers");
-
-        const checkAreas = new Set(["dependencies", "ci", "tooling", "build", "code", "docs", "qa", "hygiene", "performance", "tests", "release", "repo_assist_prs"]);
-        if (!Array.isArray(data.checks) || data.checks.length > checkAreas.size) fail("checks must contain at most one entry per area");
-        for (const [index, entry] of data.checks.entries()) {
-          if (!exactKeys(entry, ["area", "checked_at", "result", "follow_up"])) fail(`invalid checks entry at index ${index}`);
-          if (!checkAreas.has(entry.area)) fail(`invalid check area at index ${index}`);
-          if (!validDate(entry.checked_at)) fail(`invalid check date at index ${index}`);
-          if (!validText(entry.result, 300)) fail(`invalid check result at index ${index}`);
-          if (entry.follow_up !== null && !validText(entry.follow_up, 300)) fail(`invalid check follow_up at index ${index}`);
-        }
-        unique(data.checks, entry => entry.area, "check areas");
-
-        if (!Array.isArray(data.completed_actions) || data.completed_actions.length > 100) fail("completed_actions must be an array of at most 100 entries");
-        for (const [index, entry] of data.completed_actions.entries()) {
-          if (!exactKeys(entry, ["key", "completed_at"])) fail(`invalid completed_actions entry at index ${index}`);
-          if (!validText(entry.key, 100)) fail(`invalid completed action key at index ${index}`);
-          if (!validDate(entry.completed_at)) fail(`invalid completed action date at index ${index}`);
-        }
-        unique(data.completed_actions, entry => entry.key, "completed action keys");
-
-        if (!Array.isArray(data.priorities) || data.priorities.length > 20) fail("priorities must be an array of at most 20 entries");
-        for (const [index, entry] of data.priorities.entries()) {
-          if (!exactKeys(entry, ["task", "item", "note"])) fail(`invalid priorities entry at index ${index}`);
-          if (!Number.isInteger(entry.task) || entry.task < 1 || entry.task > 10) fail(`invalid priority task at index ${index}`);
-          if (!validText(entry.item, 100)) fail(`invalid priority item at index ${index}`);
-          if (!validText(entry.note, 300)) fail(`invalid priority note at index ${index}`);
-        }
-        unique(data.priorities, entry => `${entry.task}:${entry.item}`, "priority task/item pairs");
-        console.log("repo-assist notes.json conforms to schema");
 
 safe-outputs:
   staged: true
@@ -207,12 +117,15 @@ safe-outputs:
     target: "*" 
 
 steps:
-  - name: Initialize Repo Assist memory
-    env:
-      MEMORY_DIR: /tmp/gh-aw/repo-memory/default
+  - name: Initialize fresh local Repo Assist notes (no persistence)
+    shell: bash
     run: |
-      if [[ ! -f "$MEMORY_DIR/notes.json" ]]; then
-        cat > "$MEMORY_DIR/notes.json" <<'EOF'
+      set -euo pipefail
+      if [[ -e repo-assist-notes.json || -L repo-assist-notes.json ]]; then
+        echo 'Unexpected existing notes file; refusing to reuse it' >&2
+        exit 1
+      fi
+      cat > repo-assist-notes.json <<'EOF'
       {
         "version": 1,
         "cursors": {
@@ -226,7 +139,7 @@ steps:
         "priorities": []
       }
       EOF
-      fi
+      jq -e '.version == 1 and (.issues | length == 0) and (.fixes | length == 0) and (.checks | length == 0) and (.completed_actions | length == 0) and (.priorities | length == 0) and .cursors.labelling_after == null and .cursors.investigation_after == null' repo-assist-notes.json >/dev/null
 
   - name: Fetch repo data for task weighting
     env:
@@ -367,7 +280,7 @@ Always be:
 
 ## Memory
 
-Repo memory contains exactly one schema-validated file, `notes.json`. Read it at the **start** of every run, using `jq` to select only the fields needed for the selected tasks. Update it at the **end** whenever state changed.
+For this isolated, single-run smoke candidate, repo memory is represented by a fresh, untracked local `repo-assist-notes.json` file in the repository root, using the upstream version-1 field layout below. Read it at the **start** of the run with the available read tool. Update it locally at the **end** if state changed, using the edit tool. It has no prior-run contents and is discarded with the runner; native remote repo-memory and its schema-validation job are intentionally disabled.
 
 The schema stores only:
 
@@ -380,7 +293,7 @@ The schema stores only:
 
 Keep notes terse and current. Replace superseded entries, remove resolved issue records and closed fix records once they are no longer needed for duplicate prevention, and never store run-by-run narration, exhaustive label histories, stale PR inventories, copied GitHub content, or facts that can be cheaply queried again. Stay within the schema's array and text limits; do not create another memory file.
 
-After every change to `notes.json`, run `jq empty /tmp/gh-aw/repo-memory/default/notes.json`, then call `push_repo_memory`. A successful tool result is required before finishing the run. If either check reports an error, repair `notes.json` and retry both checks. Prefer `jq` with a temporary file and atomic rename over manual partial JSON edits.
+After changing `repo-assist-notes.json`, run the approved standalone command `jq empty repo-assist-notes.json`. Maintain the field layout and limits below; this checks JSON syntax, not the upstream full schema validator. Never commit, stage, include in a PR patch, or remotely publish the notes file. Do not call or emulate a memory push. This is single-run state, not cross-run memory.
 
 **Important**: Memory may not be 100% accurate. Issues may have been created, closed, or commented on; PRs may have been created, merged, commented on, or closed since the last run. Always verify memory against current repository state — reviewing recent activity since your last run is wise before acting on stale assumptions.
 

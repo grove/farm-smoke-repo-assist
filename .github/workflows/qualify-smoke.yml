@@ -2,6 +2,9 @@ name: Qualify smoke candidate (no AI)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [qualify/ephemeral-repo-assist]
+    paths: ['smoke/workflows/repo-assist.md', '.github/workflows/qualify-smoke.yml']
 
 permissions:
   contents: read
@@ -37,6 +40,18 @@ jobs:
           cp -R smoke/workflows/. .github/workflows/
           gh aw compile --validate --strict
           test -s ".github/workflows/repo-assist.lock.yml"
+          # Fail closed on any repository-write permission or generated memory-push job.
+          if grep -Eq '^[[:space:]]+[^[:space:]#]+:[[:space:]]+write([[:space:]#]|$)|^  push_repo_memory:' .github/workflows/repo-assist.lock.yml; then
+            echo 'Unexpected write permission or memory-push job' >&2
+            exit 1
+          fi
+          grep -q '^  workflow_dispatch:' .github/workflows/repo-assist.lock.yml
+          if grep -Eq '^  (schedule|push|pull_request|pull_request_target|issue_comment|issues|workflow_run|workflow_call|repository_dispatch):' .github/workflows/repo-assist.lock.yml; then
+            echo 'Unexpected automatic agent trigger' >&2
+            exit 1
+          fi
+          grep -q 'GH_AW_SAFE_OUTPUTS_STAGED: true' .github/workflows/repo-assist.lock.yml
+          printf 'Static gate passed: no write permission or memory-push job; manual-only agent trigger; staged safe outputs.\n'
           printf 'Compiled lock SHA-256: '
           sha256sum ".github/workflows/repo-assist.lock.yml"
           printf '\n::group::Generated lock for security review (not installed)\n'
