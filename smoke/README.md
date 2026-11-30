@@ -21,3 +21,11 @@ These credit caps are provisional runtime guards for a later smoke run, **not** 
 3. Resolve compilation or security findings; review all generated job permissions, memory/diagnostic/write routes, provider authentication and credit limits before separately approving any live candidate. Keep the real blind fixture offline.
 
 The two public smoke consumers are for non-blind calibration, not independent blind discovery. See [the comparative pilot protocol](https://github.com/grove/farm-example/blob/main/docs/comparative-pilot.md) and [Farm #4](https://github.com/grove/farm/issues/4).
+
+## Compile-only qualification — 2026-11-30
+
+[Run 46432869449](https://github.com/grove/farm-smoke-repo-assist/actions/runs/46432869449) at `b798eed8f6db6ee62de23f34471bdbfa0af1ab64`: ordinary suite 5/5 passing; gh-aw v1.2.2 compiled one candidate with eight warnings. Lock SHA-256: `98e88c2d6fd990a34c0ea40feccc74d1ba435320eee0f9725e2f13dae04f705b`.
+
+Seven warnings concerned slash-command-related references after conversion to manual-only dispatch; candidate commit `8cf7394ea9d20a831f9911b2c7c519917c8ed1d5` replaces those references with the manual input, preserving the weighted task selection. Recompile to verify. The eighth warning explicitly requests security review of the upstream memory validation script. Do not bypass with `--approve` until reviewed.
+
+Static lock review: manual dispatch only; built-in safe outputs staged; agent read-only repository permissions; `copilot-requests: none`; detector enabled/fail-closed, agent/detector caps 30/10 AIC. **Blocker:** generated `push_repo_memory` job retains `contents: write` independently of staging. Native repo-memory documentation confirms remote persistence. Keep inactive; either qualify a specifically authorized same-repository memory-only write boundary for this disposable non-blind smoke run, or establish a nonpersisting equivalent that retains baseline semantics. No unreviewed lock approval, agent run or model credentials. Free entitlement and actual remaining credits remain unverified.
